@@ -1,0 +1,50 @@
+# GoReleaser — docs/development.md#release
+#
+# Umbrella ships as a single static binary (CGO_ENABLED=0, pure Go) for
+# linux/amd64 and linux/arm64. The version string is stamped into
+# internal/cli's `version` var; released builds show the tag ("0.1.0"),
+# source builds fall back to "dev".
+#
+# Local test build:   goreleaser build --snapshot --clean
+# Release:            git tag v0.1.0 && goreleaser release --clean
+#                     (requires a GitHub origin remote and GITHUB_TOKEN;
+#                     no remote is configured yet)
+version: 2
+
+project_name: umbrella
+
+builds:
+  - id: umbrella
+    main: ./cmd/umbrella
+    binary: umbrella
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      # {{ .Version }} is the tag without the "v" prefix (0.1.0).
+      - -s -w -X github.com/gayanch/umbrella/internal/cli.version={{ .Version }}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - none*
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*feat(\(.*\))?:'
+    - title: Fixes
+      regexp: '^.*fix(\(.*\))?:'
+    - title: Documentation
+      regexp: '^.*docs(\(.*\))?:'
+    - title: Others
+      order: 0

@@ -10,9 +10,11 @@ import (
 	"io"
 )
 
-// version is injected at build time via
-// -ldflags "-X github.com/gayanch/umbrella/internal/cli.version=$(git describe --tags)"
-// (docs/development.md). Default is the source-tree fallback.
+// version is stamped at build time by GoReleaser (.goreleaser.yaml), which
+// injects the release version via
+// -ldflags "-X github.com/gayanch/umbrella/internal/cli.version={{ .Version }}"
+// (tag without the "v" prefix). The default is the source-tree fallback for
+// plain `go build`s.
 var version = "dev"
 
 // globalFlags mirrors the global flags in docs/cli.md.

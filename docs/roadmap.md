@@ -18,7 +18,10 @@ is release engineering plus the odds and ends listed below.
 
 ### Remaining before first release
 
-- GoReleaser config + `git describe`-derived version via `-ldflags -X`; tagged release
+- Tagged release — GoReleaser config (`.goreleaser.yaml`) validated with a
+  snapshot run (`goreleaser check` passes; amd64 + arm64 builds, tarballs and
+  checksums verified); the git remote is configured, so what remains is
+  cutting the tag
 - `hooks test --pkg` (the fetch path — `--file` works today)
 - `--verbose` request/response metadata (currently expands findings only)
 - A full real-build pass: the pipeline is verified end-to-end with a fake makepkg; a
