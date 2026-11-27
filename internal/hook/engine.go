@@ -72,6 +72,8 @@ type CompleterFactory func(p config.Provider) (Completer, error)
 type Result struct {
 	HookName string
 	Event    string
+	Provider string // provider name as used
+	Model    string // model name as used
 	Mode     string // effective mode: advisory or gate (after --strict)
 	Action   Action
 	Report   *Report
@@ -268,8 +270,8 @@ func (e *Engine) runHook(ctx context.Context, payload *Payload, h config.Hook, o
 	if err != nil {
 		base.Error = err.Error()
 		return audit(Result{
-			HookName: h.Name, Event: h.Event, Mode: mode,
-			Action: failureAction(mode), Err: err,
+			HookName: h.Name, Event: h.Event, Provider: e.providerName(h), Model: provider.Model,
+			Mode: mode, Action: failureAction(mode), Err: err,
 		}, base), nil
 	}
 	base.Raw = resp.Content
@@ -281,8 +283,8 @@ func (e *Engine) runHook(ctx context.Context, payload *Payload, h config.Hook, o
 	if err != nil {
 		base.Error = err.Error()
 		return audit(Result{
-			HookName: h.Name, Event: h.Event, Mode: mode,
-			Action: failureAction(mode), Raw: resp.Content, Err: err,
+			HookName: h.Name, Event: h.Event, Provider: e.providerName(h), Model: provider.Model,
+			Mode: mode, Action: failureAction(mode), Raw: resp.Content, Err: err,
 		}, base), nil
 	}
 
@@ -293,7 +295,11 @@ func (e *Engine) runHook(ctx context.Context, payload *Payload, h config.Hook, o
 
 	// Outcome matrix (docs/hooks.md), with the bypass notes that keep
 	// overrides loud.
-	res := Result{HookName: h.Name, Event: h.Event, Mode: mode, Report: &report, Raw: resp.Content}
+	res := Result{
+		HookName: h.Name, Event: h.Event,
+		Provider: e.providerName(h), Model: provider.Model,
+		Mode: mode, Report: &report, Raw: resp.Content,
+	}
 	switch report.Verdict {
 	case "pass":
 		res.Action = ActionProceed
