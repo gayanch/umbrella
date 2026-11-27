@@ -2,15 +2,30 @@
 
 ## v0.1 — MVP
 
-- Resolver, AUR git fetch, `.SRCINFO` parsing, dependency split (repo vs AUR) with topo-sorted AUR dependency installs
-- `install`, `update`, `remove`, `search`, `info`, `list`
-- Hook engine with events: `pkgbuild`, `sources`, `diff`
-- Advisory and gate modes, fail-closed behavior, `--strict`, `--no-hooks`, `--skip-hook`, `--dry-run`
-- OpenAI-compatible provider client (`api_key` / `api_key_env`, timeouts, `json_mode`)
-- Shipped prompts embedded; `prompts list/show/export`; full-override support with fail-closed validation
-- State store: install records, version snapshots, audit reports
-- `config validate`, `doctor`, exit codes as specified
-- Single-binary releases (GoReleaser, `CGO_ENABLED=0`, amd64 + arm64)
+**Status: implemented and verified live** (AUR RPC, git fetch, hooks against a local
+llama.cpp endpoint, exit codes). All tests green. What remains before a first release
+is release engineering plus the odds and ends listed below.
+
+- [x] Resolver, AUR git fetch, `.SRCINFO` parsing, dependency split (repo vs AUR) with topo-sorted AUR dependency installs
+- [x] `install`, `update`, `remove`, `search`, `info`, `list`
+- [x] Hook engine with events: `pkgbuild`, `sources`, `diff`
+- [x] Advisory and gate modes, fail-closed behavior, `--strict`, `--no-hooks`, `--skip-hook`, `--dry-run`
+- [x] OpenAI-compatible provider client (`api_key` / `api_key_env`, timeouts, `json_mode`)
+- [x] Shipped prompts embedded; `prompts list/show/export`; full-override support with fail-closed validation
+- [x] State store: install records, version snapshots, audit reports
+- [x] `config validate`, `doctor`, exit codes as specified
+- [ ] Single-binary releases (GoReleaser, `CGO_ENABLED=0`, amd64 + arm64)
+
+### Remaining before first release
+
+- GoReleaser config + `git describe`-derived version via `-ldflags -X`; tagged release
+- `hooks test --pkg` (the fetch path — `--file` works today)
+- `--verbose` request/response metadata (currently expands findings only)
+- A full real-build pass: the pipeline is verified end-to-end with a fake makepkg; a
+  live `makepkg` → `pacman -U` install has not been exercised yet
+- Interactive TTY confirm path (the non-interactive decline → exit 2 is verified live)
+- E2E test suite guarded by `UMBRELLA_E2E=1` (see `development.md`)
+- `remove --orphans` is accepted but a no-op beyond `pacman -Rns` cascading (documented)
 
 ## v0.2 — Depth
 
