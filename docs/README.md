@@ -25,8 +25,10 @@ CGO_ENABLED=0 go build -o ~/.local/bin/umbrella ./cmd/umbrella
 # 2. Check your environment (git, makepkg, pacman, config, endpoint reachability)
 umbrella doctor
 
-# 3. Point Umbrella at any OpenAI-compatible endpoint
+# 3. Point Umbrella at any OpenAI-compatible endpoint — config.sample.toml in the
+#    project root is a starting point
 mkdir -p ~/.config/umbrella
+cp config.sample.toml ~/.config/umbrella/config.toml
 $EDITOR ~/.config/umbrella/config.toml
 ```
 

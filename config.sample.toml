@@ -1,0 +1,71 @@
+# umbrella sample configuration
+#
+# Copy this to ~/.config/umbrella/config.toml and edit it:
+#
+#   mkdir -p ~/.config/umbrella
+#   cp config.sample.toml ~/.config/umbrella/config.toml
+#
+# Full reference: docs/configuration.md
+
+# ── Providers ─────────────────────────────────────────────────────────
+# Any endpoint that speaks the OpenAI Chat Completions API:
+# OpenAI, OpenRouter, Groq, Ollama, llama.cpp server, LM Studio, vLLM, ...
+
+default_provider = "local"
+
+# A local model — no API key needed. Ollama serves OpenAI-compatible /v1.
+[providers.local]
+base_url = "http://127.0.0.1:11434/v1"   # Ollama, llama.cpp, LM Studio, vLLM...
+model    = "qwen2.5-coder:14b"
+timeout  = "180s"
+
+# A cloud provider — the key stays in the environment, never in this file.
+# Uncomment and set OPENAI_API_KEY in your environment to use it.
+#[providers.cloud]
+#base_url     = "https://api.openai.com/v1"
+#api_key_env  = "OPENAI_API_KEY"
+#model        = "gpt-4o-mini"
+#temperature  = 0.2
+#json_mode    = true
+#headers      = { "X-Custom" = "value" }
+
+# ── Analysis engine ───────────────────────────────────────────────────
+[analysis]
+timeout    = "120s"   # hard cap per hook run (effective limit is the smaller of the two)
+parallel   = false    # run same-event hooks sequentially — deterministic report order
+truncation = 20000    # max chars of any single payload field before truncating
+
+# ── Build ─────────────────────────────────────────────────────────────
+[build]
+makepkg_flags  = ["--syncdeps", "--rmdeps", "--noconfirm"]
+keep_build_dir = false
+
+# ── Hooks ─────────────────────────────────────────────────────────────
+# An ordered list; order = order of appearance. Each hook binds to exactly
+# one event: pkgbuild | sources | diff | build-log (v0.2) | files (v0.2)
+#
+# mode: advisory (default) = report and continue
+#       gate               = verdicts can stop the operation
+#
+# provider omitted → default_provider
+
+# Advisory review of every PKGBUILD: findings are reported, never blocking.
+[[hooks]]
+name    = "pkgbuild-review"
+event   = "pkgbuild"
+mode    = "advisory"
+
+# Gate review of declared sources: SKIP checksums, http:// downloads,
+# changed URLs between versions — this one can stop an install.
+[[hooks]]
+name  = "source-origin"
+event = "sources"
+mode  = "gate"
+
+# Gate review of the PKGBUILD/.SRCINFO diff on every update — updates are
+# the sneaky case nobody reads manually.
+#[[hooks]]
+#name  = "update-diff"
+#event = "diff"
+#mode  = "gate"
+#system_prompt = "~/.config/umbrella/prompts/my-diff.tmpl"   # optional full override
