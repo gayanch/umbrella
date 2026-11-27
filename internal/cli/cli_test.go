@@ -2,10 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"flag"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/gayanch/umbrella/internal/pipeline"
 )
 
 func run(t *testing.T, args ...string) (int, string) {
@@ -22,6 +26,40 @@ func TestVersion(t *testing.T) {
 	}
 	if !strings.HasPrefix(text, "umbrella ") {
 		t.Errorf("output %q does not start with version prefix", text)
+	}
+}
+
+// A flag parse error prints usage, and printing usage calls String on a
+// zero skipList — that must not surface a panic report (regression).
+func TestInstallBadFlagUsageHasNoPanic(t *testing.T) {
+	_, text := run(t, "install", "--definitely-not-a-flag")
+	if strings.Contains(text, "panic") {
+		t.Errorf("usage output contains a panic report: %q", text)
+	}
+	if !strings.Contains(text, "Usage of install") {
+		t.Errorf("output %q missing usage", text)
+	}
+}
+
+// TestSkipListFlag: --skip-hook accumulates across repetitions, and the
+// flag package can print usage without a panic on the zero value.
+func TestSkipListFlag(t *testing.T) {
+	po := &pipeline.Options{}
+	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	fs.Var(&skipList{po: po}, "skip-hook", "skip one hook by name (repeatable)")
+	if err := fs.Parse([]string{"--skip-hook", "a", "--skip-hook", "b"}); err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	if got := strings.Join(po.Run.Skip, ","); got != "a,b" {
+		t.Errorf("skip = %q, want a,b", got)
+	}
+
+	var buf bytes.Buffer
+	fs.SetOutput(&buf)
+	fs.PrintDefaults() // calls String on a zero *skipList
+	if out := buf.String(); strings.Contains(out, "panic") {
+		t.Errorf("PrintDefaults output contains a panic report: %q", out)
 	}
 }
 

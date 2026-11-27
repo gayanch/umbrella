@@ -201,7 +201,15 @@ func (e *env) runFlags(name string) (*flag.FlagSet, *pipeline.Options) {
 // skipList collects repeated --skip-hook values into the pipeline options.
 type skipList struct{ po *pipeline.Options }
 
-func (s *skipList) String() string     { return strings.Join(s.po.Run.Skip, ",") }
+// String is nil-safe: when the flag package prints usage it calls String
+// on a zero value of the flag's type — a nil *skipList — which must not
+// panic (a panic here surfaced inside usage output).
+func (s *skipList) String() string {
+	if s == nil || s.po == nil {
+		return ""
+	}
+	return strings.Join(s.po.Run.Skip, ",")
+}
 func (s *skipList) Set(v string) error { s.po.Run.Skip = append(s.po.Run.Skip, v); return nil }
 
 func (e *env) pipeline() (*pipeline.Pipeline, *store.Store, int) {

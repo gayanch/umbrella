@@ -84,8 +84,15 @@ func (p *Pacman) Remove(ctx context.Context, pkgs []string) error {
 // one "name version" per line — the material for `list --foreign`,
 // `update --all-foreign` and step-1 repo-package rejection.
 func (p *Pacman) Foreign(ctx context.Context) (map[string]string, error) {
-	stdout, _, err := p.runner()(ctx, "pacman", "", "-Qm")
+	stdout, stderr, err := p.runner()(ctx, "pacman", "", "-Qm")
 	if err != nil {
+		// pacman exits 1 without any output when the local database has
+		// no foreign packages at all (a fresh system) — an empty result,
+		// not a failure. Anything on stderr is a real error.
+		if code, ok := ExitCode(err); ok && code == 1 &&
+			len(stdout) == 0 && strings.TrimSpace(string(stderr)) == "" {
+			return map[string]string{}, nil
+		}
 		return nil, fmt.Errorf("build: query foreign packages: %w", err)
 	}
 	return parseQm(string(stdout)), nil

@@ -108,6 +108,33 @@ func TestForeign(t *testing.T) {
 	}
 }
 
+// pacman exits 1 with no output when a fresh system has no foreign
+// packages at all — an empty result, not an error.
+func TestForeignEmptyDatabase(t *testing.T) {
+	r := func(_ context.Context, _ string, _ string, _ ...string) ([]byte, []byte, error) {
+		return nil, nil, &ExitError{Code: 1}
+	}
+	p := &Pacman{Run: r}
+	got, err := p.Foreign(context.Background())
+	if err != nil {
+		t.Fatalf("Foreign: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("foreign = %v, want empty", got)
+	}
+}
+
+// Exit 1 with stderr content is a real failure, not an empty database.
+func TestForeignErrorSurfaced(t *testing.T) {
+	r := func(_ context.Context, _ string, _ string, _ ...string) ([]byte, []byte, error) {
+		return nil, []byte("error: database locked"), &ExitError{Code: 1}
+	}
+	p := &Pacman{Run: r}
+	if _, err := p.Foreign(context.Background()); err == nil {
+		t.Error("Foreign succeeded despite pacman error output")
+	}
+}
+
 func TestRepoHas(t *testing.T) {
 	tests := []struct {
 		name string
