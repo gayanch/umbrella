@@ -594,10 +594,20 @@ func describeHookResult(res hook.Result) string {
 	if res.Err != nil {
 		return fmt.Sprintf("✗ %s failed: %v", res.HookName, res.Err)
 	}
-	r := res.Report
-	return fmt.Sprintf("%s %s [%s/%s] %s risk %s %d findings\nsummary: %s",
-		verdictIcon(r.Verdict), res.HookName, res.Provider, res.Model,
-		r.Verdict, r.Risk, len(r.Findings), r.Summary)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s [%s/%s] %s risk %s %d findings\nsummary: %s",
+		verdictIcon(res.Report.Verdict), res.HookName, res.Provider, res.Model,
+		res.Report.Verdict, res.Report.Risk, len(res.Report.Findings), res.Report.Summary)
+	for _, f := range res.Report.Findings {
+		fmt.Fprintf(&b, "\n  • %s %s", strings.ToUpper(f.Severity), f.Title)
+		if f.Detail != "" {
+			fmt.Fprintf(&b, "\n    %s", f.Detail)
+		}
+		if f.Evidence != "" {
+			fmt.Fprintf(&b, "\n    evidence: %s", f.Evidence)
+		}
+	}
+	return b.String()
 }
 
 func verdictIcon(v string) string {

@@ -286,7 +286,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 		return errf(1, "%w", err)
 	}
 	for _, res := range results {
-		fmt.Fprintln(p.UI, describeResult(res))
+		printResult(p.UI, res)
 	}
 	// sources event runs right after, same stage (docs/hooks.md)
 	if srcHooks := p.hooksFor("sources"); len(srcHooks) > 0 {
@@ -295,7 +295,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 			return errf(1, "%w", err)
 		}
 		for _, res := range srcResults {
-			fmt.Fprintln(p.UI, describeResult(res))
+			printResult(p.UI, res)
 		}
 		results = append(results, srcResults...)
 		overall = worstAction(overall, srcOverall)
@@ -306,7 +306,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 			return errf(1, "%w", err)
 		}
 		for _, res := range diffResults {
-			fmt.Fprintln(p.UI, describeResult(res))
+			printResult(p.UI, res)
 		}
 		results = append(results, diffResults...)
 		overall = worstAction(overall, diffOverall)
@@ -505,6 +505,28 @@ func worstAction(a, b hook.Action) hook.Action {
 		return a
 	}
 	return b
+}
+
+// printResult renders one hook result and its findings, per the report
+// rendering in docs/hooks.md: status line, then full findings with
+// evidence quotes indented beneath.
+func printResult(ui io.Writer, res hook.Result) {
+	fmt.Fprintln(ui, describeResult(res))
+	if res.Report == nil {
+		return
+	}
+	for _, f := range res.Report.Findings {
+		fmt.Fprintf(ui, "    • %s %s\n", strings.ToUpper(f.Severity), f.Title)
+		if f.Detail != "" {
+			fmt.Fprintf(ui, "      %s\n", f.Detail)
+		}
+		if f.Evidence != "" {
+			fmt.Fprintf(ui, "      evidence: %s\n", f.Evidence)
+		}
+		if f.Recommendation != "" {
+			fmt.Fprintf(ui, "      recommendation: %s\n", f.Recommendation)
+		}
+	}
 }
 
 func describeResult(res hook.Result) string {

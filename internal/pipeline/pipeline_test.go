@@ -518,3 +518,29 @@ func TestUpdateNothingInstalled(t *testing.T) {
 		t.Errorf("ui = %q", s.ui.String())
 	}
 }
+
+func TestFindingsPrinted(t *testing.T) {
+	// docs/hooks.md: full findings are printed with evidence quotes
+	s := newStack(t)
+	s.compl.content = `{"verdict":"pass","risk":"none","summary":"two minor notes",
+		"findings":[{"severity":"medium","title":"Prebuilt binary over plain HTTP",
+		             "detail":"source() pulls a binary from a personal server.",
+		             "evidence":"source=(\"http://example.dev/dist/app-linux-amd64.tar.gz\")",
+		             "recommendation":"Build from a tagged HTTPS release."}],
+		"notes":[]}`
+
+	if err := s.pipeline.Install(context.Background(), []string{"app"}, opts(hook.OpInstall)); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	ui := s.ui.String()
+	for _, want := range []string{
+		"• MEDIUM Prebuilt binary over plain HTTP",
+		"source() pulls a binary from a personal server.",
+		`evidence: source=("http://example.dev/dist/app-linux-amd64.tar.gz")`,
+		"recommendation: Build from a tagged HTTPS release.",
+	} {
+		if !strings.Contains(ui, want) {
+			t.Errorf("ui missing %q:\n%s", want, ui)
+		}
+	}
+}
