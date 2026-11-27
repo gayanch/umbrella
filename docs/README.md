@@ -16,7 +16,7 @@ Every AUR install executes arbitrary shell as your user, and every AUR update ca
 
 ## Quick start
 
-> **Status:** design phase (v0). The CLI shown here is the target design for v0.1; see [`roadmap.md`](roadmap.md) for what exists when.
+> **Status:** v0.1 CLI implemented (all commands live; shipped prompts embedded). Point it at any OpenAI-compatible endpoint and it works — see [`roadmap.md`](roadmap.md) for what exists when.
 
 ```sh
 # 1. Get the binary (prebuilt single-file releases at first release, or build from source)
