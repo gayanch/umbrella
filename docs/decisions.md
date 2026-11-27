@@ -73,3 +73,10 @@ Status of all entries: **accepted** for v0.1 design. Each entry: context → dec
 **Context:** Single static binary is a distribution requirement.
 **Decision:** `CGO_ENABLED=0` always; stdlib-first; cobra (CLI), go-toml/v2 (config), GoReleaser (release) as the only standing dependencies; LLM access is hand-rolled HTTP.
 **Consequences:** Trivial cross-compilation and packaging (also trivially packagable in AUR later); no cgo toolchain surprises on CI.
+
+## D13 — pacman deptest exit codes are data
+
+**Context:** `pacman -T` is the local satisfier for dependency resolution. Its exit convention is surprising: it exits **127** when any target is missing, printing the missing ones on stdout; 0 means all satisfied. Other exit codes and stderr output mean the deptest itself failed.
+**Decision:** Exit 127 with output is parsed as the missing-dependency answer, never an error. Any other non-zero exit, or non-empty stderr, is a hard error — the satisfier never guesses around a broken deptest (fail closed).
+**Consequences:** Resolution works on real systems; a misbehaving pacman stops the operation instead of silently misclassifying dependencies. Found the hard way in the first live run.
+
