@@ -16,7 +16,7 @@ Every AUR install executes arbitrary shell as your user, and every AUR update ca
 
 ## Quick start
 
-> **Status:** v0.1 implemented and verified live — AUR-only installs with LLM analysis hooks, gated by verdicts. Release engineering pending; see [`roadmap.md`](roadmap.md) for what exists when.
+> **Status:** v0.1 implemented and verified live — AUR-only installs with LLM analysis hooks, gated by verdicts. Release engineering pending; see [`roadmap.md`](docs/roadmap.md) for what exists when.
 
 ```sh
 # 1. Get the binary (prebuilt single-file releases at first release, or build from source)
@@ -55,15 +55,15 @@ umbrella install yt-dlp
 
 | Document | Contents |
 |---|---|
-| [`architecture.md`](architecture.md) | Components, install pipeline, state layout, external tools |
-| [`cli.md`](cli.md) | Command reference, flags, environment variables, exit codes |
-| [`configuration.md`](configuration.md) | Config file reference: providers, hooks, build options |
-| [`hooks.md`](hooks.md) | The hook engine: events, payloads, report schema, gating rules |
-| [`prompts.md`](prompts.md) | Shipped prompts and the override rules |
-| [`security.md`](security.md) | Threat model, prompt-injection reality, privacy, limitations |
-| [`roadmap.md`](roadmap.md) | Milestones and non-goals |
-| [`development.md`](development.md) | Building, testing, releasing |
-| [`decisions.md`](decisions.md) | Key design decisions and their rationale |
+| [`architecture.md`](docs/architecture.md) | Components, install pipeline, state layout, external tools |
+| [`cli.md`](docs/cli.md) | Command reference, flags, environment variables, exit codes |
+| [`configuration.md`](docs/configuration.md) | Config file reference: providers, hooks, build options |
+| [`hooks.md`](docs/hooks.md) | The hook engine: events, payloads, report schema, gating rules |
+| [`prompts.md`](docs/prompts.md) | Shipped prompts and the override rules |
+| [`security.md`](docs/security.md) | Threat model, prompt-injection reality, privacy, limitations |
+| [`roadmap.md`](docs/roadmap.md) | Milestones and non-goals |
+| [`development.md`](docs/development.md) | Building, testing, releasing |
+| [`decisions.md`](docs/decisions.md) | Key design decisions and their rationale |
 
 ## Why "Umbrella"?
 

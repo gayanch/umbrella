@@ -12,7 +12,7 @@ The project is in **design phase**: documentation is the source of truth, and im
 
 ## Read this first
 
-1. `docs/README.md` — what Umbrella is and is not
+1. `README.md` — what Umbrella is and is not
 2. `docs/architecture.md` — components, pipeline, state layout
 3. `docs/hooks.md` — the hook engine: events, payloads, report schema, gating
 4. `docs/prompts.md` — shipped prompts and the override rules
@@ -20,7 +20,7 @@ The project is in **design phase**: documentation is the source of truth, and im
 
 ## Ground rules
 
-1. **All documentation lives in `docs/`.** The only Markdown file at the repository root is this one. Never create `README.md`, `CHANGELOG.md`, or any other docs at the root — add them under `docs/` and link them from `docs/README.md`.
+1. **All documentation lives in `docs/`.** The repository root has exactly two Markdown files: this one and `README.md`, the GitHub project front page, which links into `docs/`. Never create `CHANGELOG.md` or any other docs at the root — add them under `docs/` and link them from `README.md`.
 2. **Shipped prompts are release constants.** Files under `prompts/` are embedded into the binary and are never edited, appended to, or merged at runtime; user overrides replace them wholesale. Changing a shipped template is a release-level event: bump its version header and update `docs/prompts.md`.
 3. **Fail closed.** Where a hook can stop an operation, endpoint errors, timeouts, and invalid output must abort the operation — never skip the check. Bypasses exist only as explicit, loud CLI flags and are written to the audit log. Never add a code path that weakens this silently.
 4. **AUR only.** Do not add repository-package management. Repo packages may be installed solely as dependencies, in one batched `pacman -S --needed`, and never as explicit targets. Never run makepkg as root; `sudo` is for pacman installs only.
