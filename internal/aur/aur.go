@@ -195,6 +195,20 @@ func (c *Client) Search(ctx context.Context, query, by string) ([]Package, error
 	return c.call(ctx, q, "search")
 }
 
+// Lookup resolves names to metadata keyed by name; names the AUR does not
+// know are absent from the map. It is the shape internal/deps consumes.
+func (c *Client) Lookup(ctx context.Context, names []string) (map[string]Package, error) {
+	results, err := c.Info(ctx, names)
+	if err != nil {
+		return nil, err
+	}
+	byName := make(map[string]Package, len(results))
+	for _, p := range results {
+		byName[p.Name] = p
+	}
+	return byName, nil
+}
+
 // call performs one RPC request and validates the envelope.
 func (c *Client) call(ctx context.Context, params url.Values, wantType string) ([]Package, error) {
 	endpoint := c.base + "/rpc/?" + params.Encode()
