@@ -95,7 +95,7 @@ func (f *fakePacman) runner(_ context.Context, binary, _ string, args ...string)
 func fakeMakepkg(t *testing.T, dir string, name string) build.Runner {
 	t.Helper()
 	return func(_ context.Context, binary, runDir string, args ...string) ([]byte, []byte, error) {
-		if err := os.WriteFile(filepath.Join(runDir, name+".pkg.tar.zst"), []byte("archive"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(runDir, name+"-1.0-1-x86_64.pkg.tar.zst"), []byte("archive"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return []byte("building...\nok"), nil, nil
@@ -283,7 +283,7 @@ func TestInstallHappyPath(t *testing.T) {
 	if len(s.pcm.installs) != 1 {
 		t.Fatalf("installs = %v, want one -U", s.pcm.installs)
 	}
-	if !strings.HasSuffix(s.pcm.installs[0], "app.pkg.tar.zst") {
+	if !strings.HasSuffix(s.pcm.installs[0], "app-1.0-1-x86_64.pkg.tar.zst") {
 		t.Errorf("install = %q, want the built archive", s.pcm.installs[0])
 	}
 

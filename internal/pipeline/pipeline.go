@@ -330,7 +330,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 		return errf(5, "%w", err)
 	}
 	fmt.Fprintf(p.UI, "%s: building with makepkg…\n", name)
-	archive, logPath, err := ws.Build(ctx)
+	archive, logPath, err := ws.Build(ctx, name)
 	if err != nil {
 		return errf(5, "%w", err)
 	}

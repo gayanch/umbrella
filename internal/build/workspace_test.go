@@ -95,7 +95,7 @@ func TestBuildHappy(t *testing.T) {
 		return []byte("building...\nok"), []byte("warning: something"), nil
 	}
 
-	archive, logPath, err := w.Build(context.Background())
+	archive, logPath, err := w.Build(context.Background(), "app")
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestBuildFailureKeepsLog(t *testing.T) {
 		return []byte("compiling...\n"), []byte("error: missing dependency"), &ExitError{Code: 1, Stderr: "error: missing dependency"}
 	}
 
-	_, logPath, err := w.Build(context.Background())
+	_, logPath, err := w.Build(context.Background(), "app")
 	if err == nil {
 		t.Fatal("Build succeeded despite makepkg failure")
 	}
@@ -149,7 +149,7 @@ func TestBuildNoArchive(t *testing.T) {
 	w.Run = func(_ context.Context, _ string, _ string, _ ...string) ([]byte, []byte, error) {
 		return []byte("nothing built"), nil, nil
 	}
-	if _, _, err := w.Build(context.Background()); err == nil || !strings.Contains(err.Error(), "no package archive") {
+	if _, _, err := w.Build(context.Background(), "app"); err == nil || !strings.Contains(err.Error(), "no package archive") {
 		t.Errorf("err = %v, want no-archive error", err)
 	}
 }
@@ -162,7 +162,7 @@ func TestBuildRefusesRoot(t *testing.T) {
 		called = true
 		return nil, nil, nil
 	}
-	_, _, err := w.Build(context.Background())
+	_, _, err := w.Build(context.Background(), "app")
 	if err == nil || !strings.Contains(err.Error(), "never run as root") {
 		t.Errorf("err = %v, want root refusal", err)
 	}
@@ -189,12 +189,106 @@ func TestFindArchivePrefersNewestAndIgnoresSigs(t *testing.T) {
 	}
 
 	w := NewWorkspace(dir, nil)
-	got, err := w.findArchive()
+	got, err := w.findArchive("app")
 	if err != nil {
 		t.Fatalf("findArchive: %v", err)
 	}
 	if got != newest {
 		t.Errorf("archive = %q, want the newest by mtime (%q), .sig excluded", got, newest)
+	}
+}
+
+// TestFindArchiveSkipsDebugSplit is the regression test for installing the
+// -debug symbols package instead of the package itself: makepkg writes the
+// debug split after the real archive, so newest-by-mtime picks it.
+func TestFindArchiveSkipsDebugSplit(t *testing.T) {
+	dir := t.TempDir()
+	main := filepath.Join(dir, "app-1.0-1-x86_64.pkg.tar.zst")
+	debug := filepath.Join(dir, "app-debug-1.0-1-x86_64.pkg.tar.zst")
+	for _, f := range []string{main, debug} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(debug, later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	w := NewWorkspace(dir, nil)
+	got, err := w.findArchive("app")
+	if err != nil {
+		t.Fatalf("findArchive: %v", err)
+	}
+	if got != main {
+		t.Errorf("archive = %q, want %q (the -debug split must be skipped)", got, main)
+	}
+}
+
+// A sibling split package (same base, different pkgname) must not be
+// installed for the requested package either.
+func TestFindArchiveSkipsSiblingSplits(t *testing.T) {
+	dir := t.TempDir()
+	main := filepath.Join(dir, "app-1.0-1-x86_64.pkg.tar.zst")
+	docs := filepath.Join(dir, "app-docs-1.0-1-x86_64.pkg.tar.zst")
+	for _, f := range []string{main, docs} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	later := time.Now().Add(time.Hour)
+	if err := os.Chtimes(docs, later, later); err != nil {
+		t.Fatal(err)
+	}
+
+	w := NewWorkspace(dir, nil)
+	got, err := w.findArchive("app")
+	if err != nil {
+		t.Fatalf("findArchive: %v", err)
+	}
+	if got != main {
+		t.Errorf("archive = %q, want %q (a sibling split must be skipped)", got, main)
+	}
+}
+
+// Nothing matching the requested package — including a -debug-only build —
+// is an error, never a guess.
+func TestFindArchiveErrorsWhenPackageNotBuilt(t *testing.T) {
+	dir := t.TempDir()
+	debug := filepath.Join(dir, "app-debug-1.0-1-x86_64.pkg.tar.zst")
+	if err := os.WriteFile(debug, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	w := NewWorkspace(dir, nil)
+	if _, err := w.findArchive("app"); err == nil || !strings.Contains(err.Error(), "no archive for app") {
+		t.Errorf("err = %v, want a no-archive-for-app error", err)
+	}
+}
+
+// VCS packages recompute pkgver in pkgver(), so the archive version drifts
+// from .SRCINFO — epoch- and version-shaped names must still be accepted.
+func TestFindArchiveAcceptsVersionDriftAndEpoch(t *testing.T) {
+	dir := t.TempDir()
+	vcs := filepath.Join(dir, "app-r123.abcdef-1-x86_64.pkg.tar.zst")
+	epoch := filepath.Join(dir, "app-2:1.0-1-x86_64.pkg.tar.zst")
+	for _, f := range []string{vcs, epoch} {
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(vcs, past, past); err != nil {
+		t.Fatal(err)
+	}
+
+	w := NewWorkspace(dir, nil)
+	got, err := w.findArchive("app")
+	if err != nil {
+		t.Fatalf("findArchive: %v", err)
+	}
+	if got != epoch {
+		t.Errorf("archive = %q, want %q (newest valid archive)", got, epoch)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -109,7 +110,9 @@ func copyFile(src, dst string, mode fs.FileMode) error {
 // Build runs makepkg in the build directory and returns the built package
 // archive path and the build log path. makepkg never runs as root.
 // The log captures stdout and stderr combined, whatever the outcome.
-func (w *Workspace) Build(ctx context.Context) (archive, logPath string, err error) {
+// pkg is the package name whose archive is wanted — one PKGBUILD can
+// produce several (split packages, -debug symbols).
+func (w *Workspace) Build(ctx context.Context, pkg string) (archive, logPath string, err error) {
 	if w.Euid() == 0 {
 		return "", "", errors.New("build: makepkg must never run as root")
 	}
@@ -147,22 +150,30 @@ func (w *Workspace) Build(ctx context.Context) (archive, logPath string, err err
 		return "", logPath, fmt.Errorf("build: makepkg exited %d (log: %s), last output:\n%s", code, logPath, tail(log, 20))
 	}
 
-	archive, err = w.findArchive()
+	archive, err = w.findArchive(pkg)
 	if err != nil {
 		return "", logPath, err
 	}
 	return archive, logPath, nil
 }
 
-// findArchive picks the newest package archive makepkg produced. PKGEXT
+// findArchive picks the package archive makepkg produced for pkg. PKGEXT
 // varies (.pkg.tar.zst, .pkg.tar.xz, ...), so the glob is open-ended.
-func (w *Workspace) findArchive() (string, error) {
+//
+// One PKGBUILD can produce several archives: split packages, plus — by
+// default since makepkg 6.1 — a -debug symbols package that is written
+// after the real ones. The newest artifact is therefore not necessarily
+// the requested package, so an archive must be named
+// <pkg>-<version>-<arch>. The exact version is not known here (VCS
+// packages recompute it in pkgver()), so the rule is: the name must match
+// pkg exactly and what follows must be [epoch:]pkgver-pkgrel — anything
+// else (-debug, sibling splits) is rejected rather than guessed at.
+func (w *Workspace) findArchive(pkg string) (string, error) {
 	matches, err := filepath.Glob(filepath.Join(w.Dir, "*.pkg.tar.*"))
 	if err != nil {
 		return "", fmt.Errorf("build: scan for archive: %w", err)
 	}
-	// *.pkg.tar.* also matches signatures (.sig) and symbols; archives are
-	// the largest match of each base name.
+	// *.pkg.tar.* also matches signatures (.sig) and notes (.nb).
 	var archives []string
 	for _, m := range matches {
 		if !strings.HasSuffix(m, ".sig") && !strings.HasSuffix(m, ".nb") {
@@ -172,16 +183,59 @@ func (w *Workspace) findArchive() (string, error) {
 	if len(archives) == 0 {
 		return "", errors.New("build: makepkg produced no package archive")
 	}
-	sort.Slice(archives, func(i, j int) bool {
+
+	var candidates []string
+	for _, a := range archives {
+		if versionPart(filepath.Base(a), pkg) != "" {
+			candidates = append(candidates, a)
+		}
+	}
+	if len(candidates) == 0 {
+		names := make([]string, 0, len(archives))
+		for _, a := range archives {
+			names = append(names, filepath.Base(a))
+		}
+		return "", fmt.Errorf("build: makepkg produced no archive for %s (found: %s)", pkg, strings.Join(names, ", "))
+	}
+	sort.Slice(candidates, func(i, j int) bool {
 		// newest by modification time
-		ii, jj := mtime(archives[i]), mtime(archives[j])
+		ii, jj := mtime(candidates[i]), mtime(candidates[j])
 		if ii.Equal(jj) {
-			return archives[i] < archives[j]
+			return candidates[i] < candidates[j]
 		}
 		return ii.After(jj)
 	})
-	return archives[0], nil
+	return candidates[0], nil
 }
+
+// versionPart reports whether base is an archive of pkg — shaped
+// "<pkg>-<version>-<arch>.pkg.tar.<ext>" — and returns the version part,
+// "" otherwise.
+func versionPart(base, pkg string) string {
+	i := strings.Index(base, ".pkg.tar.")
+	if i < 0 {
+		return ""
+	}
+	base = base[:i]
+	// strip the trailing -<arch>; architectures contain no hyphen
+	if arch := strings.LastIndex(base, "-"); arch >= 0 {
+		base = base[:arch]
+	}
+	prefix := pkg + "-"
+	if !strings.HasPrefix(base, prefix) {
+		return ""
+	}
+	version := base[len(prefix):]
+	if !archiveVersionRe.MatchString(version) {
+		return ""
+	}
+	return version
+}
+
+// archiveVersionRe matches [epoch:]pkgver-pkgrel. pkgver never contains a
+// hyphen (makepkg forbids it), which is what separates the real archive
+// from split artifacts like <pkg>-debug-<pkgver>-<pkgrel>.
+var archiveVersionRe = regexp.MustCompile(`^([0-9]+:)?[0-9A-Za-z.+_~]+-[0-9]+(\.[0-9]+)?$`)
 
 func mtime(path string) time.Time {
 	info, err := os.Stat(path)
