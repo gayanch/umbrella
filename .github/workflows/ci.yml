@@ -1,0 +1,63 @@
+# CI — fmt, vet, test, build on every push to main and every pull request.
+# Integration tests (UMBRELLA_E2E=1) need real pacman/AUR tooling and are
+# never run here; see docs/development.md#testing.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: fmt, vet, test, build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      # -race needs cgo, so this runs with the default CGO_ENABLED=1.
+      - name: Test
+        run: go test -race -coverprofile=coverage.out ./...
+
+      # The product is a pure-Go static binary; compile both GoReleaser
+      # targets (see .goreleaser.yaml) without -race's cgo requirement.
+      - name: Build (CGO_ENABLED=0, linux/amd64 + linux/arm64)
+        run: |
+          CGO_ENABLED=0 GOARCH=amd64 go build -o /dev/null ./cmd/umbrella
+          CGO_ENABLED=0 GOARCH=arm64 go build -o /dev/null ./cmd/umbrella
+
+      - name: Validate GoReleaser config
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          args: check
+
+      - name: Upload coverage
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage.out

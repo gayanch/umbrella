@@ -6,9 +6,9 @@
 # source builds fall back to "dev".
 #
 # Local test build:   goreleaser build --snapshot --clean
-# Release:            git tag v0.1.0 && goreleaser release --clean
-#                     (requires a GitHub origin remote and GITHUB_TOKEN;
-#                     no remote is configured yet)
+# Release:            git tag vX.Y.Z && git push origin vX.Y.Z
+#                     (.github/workflows/release.yml runs GoReleaser on v*
+#                     tags; a local `goreleaser release --clean` works too)
 version: 2
 
 project_name: umbrella

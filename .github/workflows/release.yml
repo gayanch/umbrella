@@ -1,0 +1,34 @@
+# Release — runs GoReleaser when a v* tag is pushed, publishing the
+# tar.gz artifacts, checksums.txt and changelog to GitHub Releases.
+# Automates the manual `goreleaser release --clean` from docs/development.md.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        # GoReleaser needs full history and all tags for the changelog.
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          version: '~> v2'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -59,7 +59,10 @@ Strategy:
 # verify locally: build all targets into dist/ without publishing
 goreleaser build --snapshot --clean
 
-# cut a release: tag, publish artifacts + changelog to GitHub
+# cut a release: tag and push; .github/workflows/release.yml runs GoReleaser
+# and publishes the artifacts + changelog to GitHub Releases
 git tag v0.1.0 && git push origin v0.1.0
-goreleaser release --clean   # needs a GitHub origin and GITHUB_TOKEN
+
+# or publish manually from a machine with a GitHub origin and GITHUB_TOKEN
+goreleaser release --clean
 ```
