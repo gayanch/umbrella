@@ -49,7 +49,7 @@ Strategy:
 
 - GoReleaser, `CGO_ENABLED=0`, targets `linux/amd64` and `linux/arm64`. The
   configuration lives in `.goreleaser.yaml`; it produces a `tar.gz` per target
-  plus a `checksums.txt`.
+  (binary plus the root `README.md`) and a `checksums.txt`.
 - Shipped prompts are embedded from `prompts/` at build time; changes to them bump their version header and are release notes.
 - Version string: GoReleaser injects the tag via `-ldflags -X` into
   `internal/cli`'s `version` var (`{{ .Version }}` = tag without the `v`

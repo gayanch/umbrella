@@ -31,8 +31,8 @@ builds:
 archives:
   - formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
-    files:
-      - none*
+    # No files override: GoReleaser's default list (LICENSE*, README*,
+    # CHANGELOG*) bundles the root README.md with the binary.
 
 checksum:
   name_template: "checksums.txt"
