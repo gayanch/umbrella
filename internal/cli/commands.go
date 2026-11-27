@@ -194,6 +194,7 @@ func (e *env) runFlags(name string) (*flag.FlagSet, *pipeline.Options) {
 	fs.Var(&skipList{po: po}, "skip-hook", "skip one hook by name (repeatable)")
 	fs.BoolVar(&po.Run.Force, "force", false, "do not abort on gate warn verdicts; block still aborts")
 	fs.BoolVar(&po.Clean, "clean", false, "force a fresh clone/build dir instead of reusing the cache")
+	po.Verbose = e.globals.verbose
 	return fs, po
 }
 

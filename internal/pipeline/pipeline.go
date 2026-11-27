@@ -58,6 +58,7 @@ type Options struct {
 	Operation hook.Operation  // install or update
 	DryRun    bool            // --dry-run: hooks run, nothing builds or installs
 	Clean     bool            // --clean: fresh clone/build dir
+	Verbose   bool            // --verbose: expand findings even on pass results
 	Run       hook.RunOptions // per-run hook flags: strict, skip, force, yes, no-hooks
 }
 
@@ -286,7 +287,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 		return errf(1, "%w", err)
 	}
 	for _, res := range results {
-		printResult(p.UI, res)
+		printResult(p.UI, res, opts.Verbose)
 	}
 	// sources event runs right after, same stage (docs/hooks.md)
 	if srcHooks := p.hooksFor("sources"); len(srcHooks) > 0 {
@@ -295,7 +296,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 			return errf(1, "%w", err)
 		}
 		for _, res := range srcResults {
-			printResult(p.UI, res)
+			printResult(p.UI, res, opts.Verbose)
 		}
 		results = append(results, srcResults...)
 		overall = worstAction(overall, srcOverall)
@@ -306,7 +307,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 			return errf(1, "%w", err)
 		}
 		for _, res := range diffResults {
-			printResult(p.UI, res)
+			printResult(p.UI, res, opts.Verbose)
 		}
 		results = append(results, diffResults...)
 		overall = worstAction(overall, diffOverall)
@@ -507,12 +508,16 @@ func worstAction(a, b hook.Action) hook.Action {
 	return b
 }
 
-// printResult renders one hook result and its findings, per the report
-// rendering in docs/hooks.md: status line, then full findings with
-// evidence quotes indented beneath.
-func printResult(ui io.Writer, res hook.Result) {
+// printResult renders one hook result per the report rendering in
+// docs/hooks.md. Compact status line by default; findings expand in full
+// (with evidence quotes) for warn and block verdicts — the decision-
+// relevant cases — and for every verdict under --verbose.
+func printResult(ui io.Writer, res hook.Result, verbose bool) {
 	fmt.Fprintln(ui, describeResult(res))
 	if res.Report == nil {
+		return
+	}
+	if !verbose && res.Report.Verdict == "pass" {
 		return
 	}
 	for _, f := range res.Report.Findings {
@@ -543,8 +548,12 @@ func describeResult(res hook.Result) string {
 	} else if r.Verdict == "block" {
 		icon = "✗"
 	}
-	return fmt.Sprintf("  %s %s [%s/%s] %s risk %s %d findings",
-		icon, res.HookName, res.Provider, res.Model, r.Verdict, r.Risk, len(r.Findings))
+	noun := "findings"
+	if len(r.Findings) == 1 {
+		noun = "finding"
+	}
+	return fmt.Sprintf("  %s %s [%s/%s] %s risk %s %d %s",
+		icon, res.HookName, res.Provider, res.Model, r.Verdict, r.Risk, len(r.Findings), noun)
 }
 
 func overallName(a hook.Action) string {

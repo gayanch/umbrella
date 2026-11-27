@@ -520,7 +520,8 @@ func TestUpdateNothingInstalled(t *testing.T) {
 }
 
 func TestFindingsPrinted(t *testing.T) {
-	// docs/hooks.md: full findings are printed with evidence quotes
+	// docs/hooks.md: full findings are printed with evidence quotes —
+	// expanded by --verbose, and always for warn/block verdicts
 	s := newStack(t)
 	s.compl.content = `{"verdict":"pass","risk":"none","summary":"two minor notes",
 		"findings":[{"severity":"medium","title":"Prebuilt binary over plain HTTP",
@@ -529,7 +530,9 @@ func TestFindingsPrinted(t *testing.T) {
 		             "recommendation":"Build from a tagged HTTPS release."}],
 		"notes":[]}`
 
-	if err := s.pipeline.Install(context.Background(), []string{"app"}, opts(hook.OpInstall)); err != nil {
+	o := opts(hook.OpInstall)
+	o.Verbose = true
+	if err := s.pipeline.Install(context.Background(), []string{"app"}, o); err != nil {
 		t.Fatalf("Install: %v", err)
 	}
 	ui := s.ui.String()
@@ -542,5 +545,36 @@ func TestFindingsPrinted(t *testing.T) {
 		if !strings.Contains(ui, want) {
 			t.Errorf("ui missing %q:\n%s", want, ui)
 		}
+	}
+}
+
+func TestPassFindingsCompactByDefault(t *testing.T) {
+	// the happy path shows status lines only; findings expand on
+	// --verbose or when the verdict is warn/block
+	s := newStack(t)
+	s.compl.content = `{"verdict":"pass","risk":"none","summary":"two minor notes",
+		"findings":[{"severity":"medium","title":"Quiet Finding","detail":"detail text"}]}`
+
+	if err := s.pipeline.Install(context.Background(), []string{"app"}, opts(hook.OpInstall)); err != nil {
+		t.Fatalf("Install: %v", err)
+	}
+	ui := s.ui.String()
+	if strings.Contains(ui, "Quiet Finding") {
+		t.Errorf("pass findings leaked into the compact default:\n%s", ui)
+	}
+	if !strings.Contains(ui, "1 finding") {
+		t.Errorf("compact line lost the findings count:\n%s", ui)
+	}
+
+	// warn verdicts always expand — they are decision-relevant
+	s2 := newStack(t)
+	s2.compl.content = `{"verdict":"warn","risk":"medium","summary":"suspicious",
+		"findings":[{"severity":"high","title":"Loud Finding","detail":"detail"}]}`
+	s2.pipeline.Cfg.Hooks[0].Mode = "gate"
+	if err := s2.pipeline.Install(context.Background(), []string{"app"}, opts(hook.OpInstall)); err == nil {
+		t.Fatal("gate warn should abort without confirmation")
+	}
+	if !strings.Contains(s2.ui.String(), "• HIGH Loud Finding") {
+		t.Errorf("warn findings not expanded:\n%s", s2.ui.String())
 	}
 }

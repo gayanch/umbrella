@@ -13,7 +13,7 @@ umbrella [global flags] <command> [flags] <args>
 | `--config PATH` | Config file (default: `$UMBRELLA_CONFIG`, else `~/.config/umbrella/config.toml`) |
 | `-y, --yes` | Answer interactive confirmations with yes (including gate-warn prompts) |
 | `--no-color` | Disable color (also honors `NO_COLOR`) |
-| `-v, --verbose` | More output (request/response metadata, payload assembly) |
+| `-v, --verbose` | More output (expanded hook findings on pass results, request/response metadata, payload assembly) |
 | `-q, --quiet` | Only errors and final results |
 | `--version` | Print version and exit |
 

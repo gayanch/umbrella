@@ -117,6 +117,8 @@ Notes:
 
 ## Report rendering
 
+Compact status lines are the default: verdict, risk and finding counts. Full findings — severity, detail, evidence quotes — print for `warn` and `block` results (the decision-relevant cases) and for every result under `--verbose`, which also adds request metadata:
+
 ```
 ▶ hooks: pkgbuild (yt-dlp 2024.12.13)
   ✓ source-origin   [local/qwen2.5-coder:14b]   pass   risk low    0 findings
@@ -124,8 +126,6 @@ Notes:
     • HIGH   Prebuilt binary over plain HTTP
              http://example.dev/dist/app-linux-amd64.tar.gz
 ```
-
-Full findings are printed with evidence quotes; `--verbose` adds request metadata.
 
 ## Testing hooks
 
