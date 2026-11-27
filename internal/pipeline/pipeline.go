@@ -55,9 +55,10 @@ func errf(code int, format string, args ...any) *Error {
 
 // Options are the shared per-run flags (docs/cli.md).
 type Options struct {
-	Operation hook.Operation // install or update
-	DryRun    bool           // --dry-run: hooks run, nothing builds or installs
-	Clean     bool           // --clean: fresh clone/build dir
+	Operation hook.Operation  // install or update
+	DryRun    bool            // --dry-run: hooks run, nothing builds or installs
+	Clean     bool            // --clean: fresh clone/build dir
+	Run       hook.RunOptions // per-run hook flags: strict, skip, force, yes, no-hooks
 }
 
 // Pipeline wires every component for one operation. Components are the
@@ -280,7 +281,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 		}
 	}
 
-	results, overall, err := p.Engine.Run(ctx, "pkgbuild", payload, hook.RunOptions{})
+	results, overall, err := p.Engine.Run(ctx, "pkgbuild", payload, opts.Run)
 	if err != nil {
 		return errf(1, "%w", err)
 	}
@@ -289,7 +290,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 	}
 	// sources event runs right after, same stage (docs/hooks.md)
 	if srcHooks := p.hooksFor("sources"); len(srcHooks) > 0 {
-		srcResults, srcOverall, err := p.Engine.Run(ctx, "sources", payload, hook.RunOptions{})
+		srcResults, srcOverall, err := p.Engine.Run(ctx, "sources", payload, opts.Run)
 		if err != nil {
 			return errf(1, "%w", err)
 		}
@@ -300,7 +301,7 @@ func (p *Pipeline) runOne(ctx context.Context, meta aur.Package, opts Options) e
 		overall = worstAction(overall, srcOverall)
 	}
 	if prevVersion != "" && len(p.hooksFor("diff")) > 0 {
-		diffResults, diffOverall, err := p.Engine.Run(ctx, "diff", payload, hook.RunOptions{})
+		diffResults, diffOverall, err := p.Engine.Run(ctx, "diff", payload, opts.Run)
 		if err != nil {
 			return errf(1, "%w", err)
 		}

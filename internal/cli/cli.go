@@ -1,9 +1,10 @@
-// Package cli wires the umbrella command line: global flags, command dispatch
-// and exit codes. It stays thin — real behavior lives in the internal modules
-// (docs/architecture.md).
+// Package cli wires the umbrella command line (docs/cli.md): global
+// flags, command dispatch and exit codes. Handlers live in commands.go
+// and stay thin — real behavior lives in the internal modules.
 package cli
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -23,41 +24,39 @@ type globalFlags struct {
 	quiet   bool
 }
 
-// command is one top-level command in the v0.1 target surface (docs/cli.md).
-// All handlers are stubs for now; they get wired as the internal modules land.
-type command struct {
-	name string
-	line string // usage line, as shown in docs/cli.md
-}
+// handler implements one command.
+type handler func(e *env, args []string) int
 
-var commands = []command{
-	{"install", "install [flags] <pkg>..."},
-	{"update", "update [flags] [<pkg>...]"},
-	{"remove", "remove [flags] <pkg>..."},
-	{"search", "search [--sort votes|name|popularity] <query>"},
-	{"info", "info <pkg>..."},
-	{"list", "list [--outdated] [--managed] [--foreign]"},
+// commands maps top-level command names to handlers and usage lines.
+var commands = map[string]struct {
+	line    string
+	handler handler
+}{
+	"install": {"install [flags] <pkg>...", cmdInstall},
+	"update":  {"update [flags] [<pkg>...]", cmdUpdate},
+	"remove":  {"remove [flags] <pkg>...", cmdRemove},
+	"search":  {"search [--sort votes|name|popularity] <query>", cmdSearch},
+	"info":    {"info <pkg>...", cmdInfo},
+	"list":    {"list [--outdated] [--managed] [--foreign]", cmdList},
 
-	{"hooks", "hooks list | test | history (v0.2)"},
-	{"prompts", "prompts list | show <event> | export <event>"},
-	{"config", "config path | validate"},
-	{"cache", "cache dir | clean [--aur] [--build]"},
-	{"doctor", "doctor"},
-}
+	"hooks":   {"hooks list | test --event <event> (--pkg <pkg> | --file <PKGBUILD>)", cmdHooks},
+	"prompts": {"prompts list | show <event> | export <event> [--all] [--out DIR]", cmdPrompts},
 
-func lookup(name string) *command {
-	for i := range commands {
-		if commands[i].name == name {
-			return &commands[i]
-		}
-	}
-	return nil
+	"config": {"config path | validate", cmdConfig},
+	"cache":  {"cache dir | clean [--aur] [--build]", cmdCache},
+	"doctor": {"doctor", cmdDoctor},
 }
 
 // Run parses global flags, dispatches the command, and returns the process
-// exit code. args is everything after the program name; out/errOut are the
-// process streams (os.Stdout / os.Stderr in main, buffers in tests).
+// exit code, with a fresh background context. args is everything after the
+// program name; out/errOut are the process streams (buffers in tests).
 func Run(args []string, out, errOut io.Writer) int {
+	return RunCtx(context.Background(), args, out, errOut)
+}
+
+// RunCtx is Run with a caller-supplied context (signals in main, or
+// cancellation in tests).
+func RunCtx(ctx context.Context, args []string, out, errOut io.Writer) int {
 	g := &globalFlags{}
 	versionFlag := false
 
@@ -92,17 +91,16 @@ func Run(args []string, out, errOut io.Writer) int {
 		return ExitError
 	}
 
-	cmd, args := rest[0], rest[1:]
-	if c := lookup(cmd); c == nil {
+	cmd, rest := rest[0], rest[1:]
+	c, ok := commands[cmd]
+	if !ok {
 		fmt.Fprintf(errOut, "umbrella: unknown command %q\n\n", cmd)
 		usage(errOut)
 		return ExitError
 	}
 
-	// TODO(v0.1): replace this stub as the internal modules land
-	// (resolver, hook engine, store — see docs/architecture.md).
-	fmt.Fprintf(errOut, "umbrella %s: not implemented yet (see docs/roadmap.md)\n", cmd)
-	return ExitError
+	e := &env{ctx: ctx, globals: g, out: out, errOut: errOut, in: stdin}
+	return c.handler(e, rest)
 }
 
 func usage(out io.Writer) {
@@ -112,8 +110,8 @@ Usage: umbrella [global flags] <command> [flags] <args>
 
 Commands:
 `, version)
-	for _, c := range commands {
-		fmt.Fprintf(out, "  %s\n", c.line)
+	for _, line := range orderedUsage() {
+		fmt.Fprintf(out, "  %s\n", line)
 	}
 	fmt.Fprint(out, `
 Run "umbrella <command> -h" for command help.

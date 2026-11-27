@@ -53,6 +53,15 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.applyDefaults()
+	// Relative system_prompt paths are resolved against the config file's
+	// directory — a config must not depend on the process CWD.
+	if dir := filepath.Dir(path); dir != "." {
+		for i, h := range cfg.Hooks {
+			if h.SystemPrompt != "" && !strings.HasPrefix(h.SystemPrompt, "/") && !strings.HasPrefix(h.SystemPrompt, "~") {
+				cfg.Hooks[i].SystemPrompt = filepath.Join(dir, h.SystemPrompt)
+			}
+		}
+	}
 	if errs := cfg.validate(); len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
