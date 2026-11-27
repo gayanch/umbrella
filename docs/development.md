@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- Go ≥ 1.23 (check `go version`)
+- Go ≥ 1.27 (matching `go.mod`; check `go version`)
 - An Arch Linux environment (or container/chroot) with `pacman`, `makepkg`, `git` — the integration surface is real tooling, so tests that touch it need the real thing
 - For provider tests: any OpenAI-compatible endpoint; unit tests use a fake server and need none
 
@@ -37,6 +37,17 @@ Strategy:
 - **Fake endpoint** (`httptest` server speaking Chat Completions) for the hook engine: verdict outcomes, fail-closed paths, truncation, invalid-JSON handling.
 - **Integration tests** (real AUR RPC / makepkg) are guarded behind `UMBRELLA_E2E=1` and never run implicitly.
 - **Manual testing** should prefer `umbrella hooks test --file ./testdata/PKGBUILD` and `install --dry-run` over real installs.
+
+CI (`.github/workflows/ci.yml`) runs `gofmt`, `go vet`, `go test -race` and a
+`CGO_ENABLED=0` build of both release targets on every push and PR — unit tests
+only; integration stays out of hosted CI. Releases publish automatically on
+`v*` tag pushes (`.github/workflows/release.yml`). Two notes for local runs:
+
+- Tests that shell out to real `makepkg` fail as root — Umbrella refuses to
+  build as root (see `decisions.md` D9) — so run the suite as a regular user.
+- The makepkg-touching tests double as live integration coverage on an Arch
+  box: the fake-endpoint hook tests plus real `pacman`/`makepkg` exercised
+  the full pipeline that hosted CI cannot.
 
 ## Project principles (enforced in review)
 

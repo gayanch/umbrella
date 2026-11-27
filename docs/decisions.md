@@ -80,3 +80,9 @@ Status of all entries: **accepted** for v0.1 design. Each entry: context → dec
 **Decision:** Exit 127 with output is parsed as the missing-dependency answer, never an error. Any other non-zero exit, or non-empty stderr, is a hard error — the satisfier never guesses around a broken deptest (fail closed).
 **Consequences:** Resolution works on real systems; a misbehaving pacman stops the operation instead of silently misclassifying dependencies. Found the hard way in the first live run.
 
+## D14 — Pick the build artifact by name, never by recency
+
+**Context:** `makepkg` emits several archives per PKGBUILD: split packages and — by default since makepkg 6.1 (`OPTIONS=(… debug …)`) — a `-debug` symbols package written *after* the real one. The first live install built `yay` and installed `yay-debug`, a symbols-only package with no binary, because the build directory's newest archive was picked.
+**Decision:** The archive installed for a package must be named `<pkg>-<version>-<arch>`: the name matches the requested package exactly, and the remainder must be `[epoch:]pkgver-pkgrel`-shaped. The exact version is deliberately not required (VCS packages recompute it in `pkgver()`), but a hyphen in the version position — what distinguishes `-debug` and sibling splits like `<pkg>-docs` — is rejected. No matching archive is a hard error listing what was found, never a guess.
+**Consequences:** Split and debug packages install the requested package; a build that produced nothing installable fails loudly instead of installing the wrong artifact. Found the hard way in live testing.
+

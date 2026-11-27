@@ -16,10 +16,11 @@ Every AUR install executes arbitrary shell as your user, and every AUR update ca
 
 ## Quick start
 
-> **Status:** v0.1 implemented and verified live — AUR-only installs with LLM analysis hooks, gated by verdicts. Release engineering pending; see [`roadmap.md`](docs/roadmap.md) for what exists when.
+> **Status:** v0.1 released — [`v0.1.0`](https://github.com/gayanch/umbrella/releases) ships prebuilt binaries (amd64 + arm64), built automatically by CI on release tags. See [`roadmap.md`](docs/roadmap.md) for what exists when.
 
 ```sh
-# 1. Get the binary (prebuilt single-file releases at first release, or build from source)
+# 1. Get the binary: download a release tarball from GitHub Releases,
+#    or build from source
 CGO_ENABLED=0 go build -o ~/.local/bin/umbrella ./cmd/umbrella
 
 # 2. Check your environment (git, makepkg, pacman, config, endpoint reachability)

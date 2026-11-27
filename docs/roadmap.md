@@ -2,9 +2,10 @@
 
 ## v0.1 — MVP
 
-**Status: implemented and verified live** (AUR RPC, git fetch, hooks against a local
-llama.cpp endpoint, exit codes). All tests green. What remains before a first release
-is release engineering plus the odds and ends listed below.
+**Status: released.** v0.1.0 shipped on GitHub Releases (GoReleaser in CI, on
+`v*` tags). The pipeline is verified live end to end: AUR RPC, git fetch, hooks
+against a local llama.cpp endpoint, a real `makepkg` build, `sudo pacman -U`
+install, gate stops and exit codes. All tests green.
 
 - [x] Resolver, AUR git fetch, `.SRCINFO` parsing, dependency split (repo vs AUR) with topo-sorted AUR dependency installs
 - [x] `install`, `update`, `remove`, `search`, `info`, `list`
@@ -14,18 +15,12 @@ is release engineering plus the odds and ends listed below.
 - [x] Shipped prompts embedded; `prompts list/show/export`; full-override support with fail-closed validation
 - [x] State store: install records, version snapshots, audit reports
 - [x] `config validate`, `doctor`, exit codes as specified
-- [ ] Single-binary releases (GoReleaser, `CGO_ENABLED=0`, amd64 + arm64)
+- [x] Single-binary releases (GoReleaser, `CGO_ENABLED=0`, amd64 + arm64) — automated: tag push → release
 
-### Remaining before first release
+### Carried over (not in v0.1.0)
 
-- Tagged release — GoReleaser config (`.goreleaser.yaml`) validated with a
-  snapshot run (`goreleaser check` passes; amd64 + arm64 builds, tarballs and
-  checksums verified); the git remote is configured, so what remains is
-  cutting the tag
 - `hooks test --pkg` (the fetch path — `--file` works today)
 - `--verbose` request/response metadata (currently expands findings only)
-- A full real-build pass: the pipeline is verified end-to-end with a fake makepkg; a
-  live `makepkg` → `pacman -U` install has not been exercised yet
 - Interactive TTY confirm path (the non-interactive decline → exit 2 is verified live)
 - E2E test suite guarded by `UMBRELLA_E2E=1` (see `development.md`)
 - `remove --orphans` is accepted but a no-op beyond `pacman -Rns` cascading (documented)
