@@ -1,0 +1,52 @@
+# Development
+
+## Prerequisites
+
+- Go ≥ 1.23 (check `go version`)
+- An Arch Linux environment (or container/chroot) with `pacman`, `makepkg`, `git` — the integration surface is real tooling, so tests that touch it need the real thing
+- For provider tests: any OpenAI-compatible endpoint; unit tests use a fake server and need none
+
+## Setup
+
+```sh
+git clone <repo-url> umbrella && cd umbrella
+go mod init github.com/<org>/umbrella   # module path TBD until the repo host is chosen
+go mod tidy
+```
+
+## Build and run
+
+```sh
+CGO_ENABLED=0 go build -o umbrella ./cmd/umbrella
+./umbrella --version
+./umbrella doctor
+```
+
+## Testing
+
+```sh
+go test ./...
+go vet ./...
+gofmt -l .
+```
+
+Strategy:
+
+- **Unit tests** for parsers (`srcinfo`), config validation, payload assembly, report-schema validation.
+- **Golden tests** for payload rendering — payload shape is a user-facing contract (prompt templates), so changes must be deliberate diffs.
+- **Fake endpoint** (`httptest` server speaking Chat Completions) for the hook engine: verdict outcomes, fail-closed paths, truncation, invalid-JSON handling.
+- **Integration tests** (real AUR RPC / makepkg) are guarded behind `UMBRELLA_E2E=1` and never run implicitly.
+- **Manual testing** should prefer `umbrella hooks test --file ./testdata/PKGBUILD` and `install --dry-run` over real installs.
+
+## Project principles (enforced in review)
+
+1. Thin `cmd/`, logic in `internal/`; no panics in library code; errors wrapped with `%w`; `context.Context` through everything network- or process-touching.
+2. Security-relevant paths (gating, fail-closed behavior, prompt selection) get tests first — a refactor that changes gate semantics without tests is a bug.
+3. User-facing surfaces (config schema, CLI, hook events, payload fields, report schema) change docs in the same commit. All docs live in `docs/` — see `Agents.md`.
+4. Keep the dependency tree small and pure Go; the single static binary is a product requirement, not a nice-to-have.
+
+## Release
+
+- GoReleaser, `CGO_ENABLED=0`, targets `linux/amd64` and `linux/arm64`.
+- Shipped prompts are embedded from `prompts/` at build time; changes to them bump their version header and are release notes.
+- Version string: `git describe`-derived, injected via `-ldflags -X`.

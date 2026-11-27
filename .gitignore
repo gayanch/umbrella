@@ -1,0 +1,17 @@
+# binary
+/umbrella
+/umbrella-*
+
+# release artifacts
+/dist/
+
+# test and coverage output
+*.test
+*.out
+coverage.txt
+
+# editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
