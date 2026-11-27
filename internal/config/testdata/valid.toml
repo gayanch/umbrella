@@ -1,0 +1,43 @@
+# Mirrors docs/configuration.md's annotated example — the golden input.
+default_provider = "local"
+
+[providers.local]
+base_url = "http://127.0.0.1:11434/v1"
+model    = "qwen2.5-coder:14b"
+timeout  = "180s"
+
+[providers.cloud]
+base_url     = "https://api.openai.com/v1"
+api_key_env  = "OPENAI_API_KEY"
+model        = "gpt-4o-mini"
+temperature  = 0.2
+json_mode    = true
+max_tokens   = 4096
+headers      = { "X-Custom" = "value" }
+
+[analysis]
+timeout    = "90s"
+parallel   = false
+truncation = 20000
+
+[build]
+makepkg_flags  = ["--syncdeps", "--rmdeps", "--noconfirm"]
+keep_build_dir = false
+
+[[hooks]]
+name     = "pkgbuild-review"
+event    = "pkgbuild"
+provider = "local"
+mode     = "advisory"
+
+[[hooks]]
+name  = "source-origin"
+event = "sources"
+mode  = "gate"
+
+[[hooks]]
+name          = "update-diff"
+event         = "diff"
+provider      = "cloud"
+mode          = "gate"
+system_prompt = "prompts/diff.tmpl"
