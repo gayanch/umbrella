@@ -95,3 +95,33 @@ func TestPacmanSatisfierCommandError(t *testing.T) {
 		t.Fatal("Satisfied succeeded despite command failure")
 	}
 }
+
+// fakeExit signals a process exit code through the ExitCode() interface.
+type fakeExit struct{ code int }
+
+func (f fakeExit) Error() string { return "process exited" }
+func (f fakeExit) ExitCode() int { return f.code }
+
+func TestPacmanSatisfierExit127MeansMissing(t *testing.T) {
+	// pacman -T exits 127 when targets are missing and prints them on
+	// stdout — that is the answer, not a failure (docs: makepkg deptest).
+	s := PacmanSatisfier{Run: func(_ context.Context, _ string, _ []string) ([]byte, []byte, error) {
+		return []byte("foo\nbar\n"), nil, fakeExit{code: 127}
+	}}
+	missing, err := s.Satisfied(context.Background(), []string{"foo", "installed", "bar"})
+	if err != nil {
+		t.Fatalf("Satisfied: %v", err)
+	}
+	if len(missing) != 2 || missing[0] != "foo" || missing[1] != "bar" {
+		t.Errorf("missing = %v, want [foo bar]", missing)
+	}
+}
+
+func TestPacmanSatisfierOtherExitCodesAreErrors(t *testing.T) {
+	s := PacmanSatisfier{Run: func(_ context.Context, _ string, _ []string) ([]byte, []byte, error) {
+		return nil, []byte("database locked"), fakeExit{code: 2}
+	}}
+	if _, err := s.Satisfied(context.Background(), []string{"foo"}); err == nil {
+		t.Fatal("Satisfied succeeded on exit code 2")
+	}
+}

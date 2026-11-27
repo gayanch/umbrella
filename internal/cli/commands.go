@@ -56,6 +56,53 @@ func (e *env) newFlagSet(name string) *flag.FlagSet {
 	return fs
 }
 
+// parse parses args into fs with flags and positionals interleaved: Go's
+// flag package stops at the first positional, but the CLI contract
+// (docs/cli.md) is flags-anywhere — `umbrella install pkg --dry-run`.
+// Known flags are moved before positionals; a value-taking flag also
+// pulls its value along (--flag value and --flag=value both work).
+func (e *env) parse(fs *flag.FlagSet, args []string) error {
+	takesValue := map[string]bool{}
+	fs.VisitAll(func(f *flag.Flag) {
+		takesValue[f.Name] = f.Value.String() != "false" && !isBoolFlag(f.Value)
+	})
+	// include shorthand aliases: bools registered twice (e.g. -y and --yes)
+	// are both in VisitAll; value-taking shorthands share the same Value
+	// instance, so a name→value map misses aliases. Track by pointer.
+	valuedPtr := map[flag.Value]bool{}
+	fs.VisitAll(func(f *flag.Flag) {
+		if !isBoolFlag(f.Value) {
+			valuedPtr[f.Value] = true
+		}
+	})
+	alias := map[string]flag.Value{}
+	fs.VisitAll(func(f *flag.Flag) { alias[f.Name] = f.Value })
+
+	var flags, positionals []string
+	for i := 0; i < len(args); i++ {
+		tok := args[i]
+		if len(tok) < 2 || tok[0] != '-' {
+			positionals = append(positionals, tok)
+			continue
+		}
+		name := strings.TrimLeft(tok, "-")
+		if v, ok := alias[name]; ok && valuedPtr[v] && i+1 < len(args) && !strings.HasPrefix(args[i+1], "-") {
+			flags = append(flags, tok, args[i+1])
+			i++
+			continue
+		}
+		flags = append(flags, tok)
+	}
+	return fs.Parse(append(flags, positionals...))
+}
+
+// isBoolFlag reports whether the flag value behaves like a bool flag
+// (Gettable as bool and no value needed).
+func isBoolFlag(v flag.Value) bool {
+	bv, ok := v.(interface{ IsBoolFlag() bool })
+	return ok && bv.IsBoolFlag()
+}
+
 // fail prints an error and returns its exit code.
 func (e *env) fail(code int, format string, args ...any) int {
 	fmt.Fprintf(e.errOut, "umbrella: "+format+"\n", args...)
@@ -175,7 +222,7 @@ func (e *env) pipeline() (*pipeline.Pipeline, *store.Store, int) {
 
 func cmdInstall(e *env, args []string) int {
 	fs, po := e.runFlags("install")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	targets := fs.Args()
@@ -186,13 +233,16 @@ func cmdInstall(e *env, args []string) int {
 	if code != ExitOK {
 		return code
 	}
-	return mapExit(p.Install(e.ctx, targets, *po))
+	if err := p.Install(e.ctx, targets, *po); err != nil {
+		return e.fail(mapExit(err), "%v", err)
+	}
+	return ExitOK
 }
 
 func cmdUpdate(e *env, args []string) int {
 	fs, po := e.runFlags("update")
 	allForeign := fs.Bool("all-foreign", false, "also include foreign packages not installed by umbrella")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	targets := fs.Args()
@@ -210,14 +260,17 @@ func cmdUpdate(e *env, args []string) int {
 		}
 	}
 	po.Operation = hook.OpUpdate
-	return mapExit(p.Update(e.ctx, targets, *po))
+	if err := p.Update(e.ctx, targets, *po); err != nil {
+		return e.fail(mapExit(err), "%v", err)
+	}
+	return ExitOK
 }
 
 func cmdRemove(e *env, args []string) int {
 	fs := e.newFlagSet("remove")
 	forget := fs.Bool("forget", false, "also drop umbrella's install record and snapshot")
 	_ = fs.Bool("orphans", false, "also remove unneeded dependencies (pacman -Rns already cascades them)")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	pkgs := fs.Args()
@@ -252,7 +305,7 @@ func cmdSearch(e *env, args []string) int {
 	fs := e.newFlagSet("search")
 	sortKey := fs.String("sort", "name", "sort results by votes, name or popularity")
 	by := fs.String("by", "", "search by name, name-desc or maintainer")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	query := fs.Args()
@@ -282,7 +335,7 @@ func cmdSearch(e *env, args []string) int {
 
 func cmdInfo(e *env, args []string) int {
 	fs := e.newFlagSet("info")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	names := fs.Args()
@@ -344,7 +397,7 @@ func cmdList(e *env, args []string) int {
 	managed := fs.Bool("managed", false, "only packages installed by umbrella")
 	foreign := fs.Bool("foreign", false, "also foreign packages not installed by umbrella")
 	outdated := fs.Bool("outdated", false, "mark packages with newer AUR versions")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 
@@ -465,7 +518,7 @@ func (e *env) hooksTest(args []string) int {
 	file := fs.String("file", "", "path to a PKGBUILD")
 	providerName := fs.String("provider", "", "override the hook's provider")
 	mode := fs.String("mode", "", "override the hook mode: advisory or gate")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	if *event == "" || *file == "" {
@@ -598,7 +651,7 @@ func (e *env) promptsExport(args []string) int {
 	fs := e.newFlagSet("prompts export")
 	all := fs.Bool("all", false, "export every shipped template")
 	outDir := fs.String("out", "", "target directory (default: the user config dir)")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	var events []string
@@ -681,7 +734,7 @@ func cmdCache(e *env, args []string) int {
 		fs := e.newFlagSet("cache clean")
 		aurFlag := fs.Bool("aur", false, "clean AUR clones")
 		buildFlag := fs.Bool("build", false, "clean build dirs")
-		if err := fs.Parse(args[1:]); err != nil {
+		if err := e.parse(fs, args[1:]); err != nil {
 			return ExitError
 		}
 		cleanBoth := !*aurFlag && !*buildFlag
@@ -705,7 +758,7 @@ func cmdCache(e *env, args []string) int {
 
 func cmdDoctor(e *env, args []string) int {
 	fs := e.newFlagSet("doctor")
-	if err := fs.Parse(args); err != nil {
+	if err := e.parse(fs, args); err != nil {
 		return ExitError
 	}
 	failed := false

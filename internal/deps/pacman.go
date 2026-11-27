@@ -20,8 +20,11 @@ type PacmanSatisfier struct {
 }
 
 // Satisfied implements Satisfier. pacman -T prints the unsatisfied
-// expressions on stdout; stderr means the deptest itself failed, which is
-// an error — never a guess about install state (fail-closed).
+// expressions on stdout and exits 127 when any are missing — that is the
+// documented deptest convention (makepkg uses it), not a failure. Exit
+// codes other than 0/127, or stderr output, mean the deptest itself
+// failed, which is an error — never a guess about install state
+// (fail-closed).
 func (s PacmanSatisfier) Satisfied(ctx context.Context, exprs []string) ([]string, error) {
 	if len(exprs) == 0 {
 		return nil, nil
@@ -44,10 +47,14 @@ func (s PacmanSatisfier) Satisfied(ctx context.Context, exprs []string) ([]strin
 		stdout, stderr = out.Bytes(), errOut.Bytes()
 	}
 	if err != nil {
-		return nil, fmt.Errorf("pacman %s -T: %w", binary, err)
+		code, ok := ExitCode(err)
+		if !ok || (code != 0 && code != 127) {
+			return nil, fmt.Errorf("deptest: %w: %s", err, excerpt(string(stderr)))
+		}
+		// exit 127 = "some targets are missing" — the answer, not an error
 	}
 	if text := strings.TrimSpace(string(stderr)); text != "" {
-		return nil, fmt.Errorf("pacman %s -T: %s", binary, text)
+		return nil, fmt.Errorf("deptest: %s", text)
 	}
 
 	var missing []string
@@ -58,4 +65,25 @@ func (s PacmanSatisfier) Satisfied(ctx context.Context, exprs []string) ([]strin
 		}
 	}
 	return missing, nil
+}
+
+// ExitCode reports a process exit code, if the error carries one. It
+// accepts both *exec.ExitError and any error with an ExitCode() int
+// method, so fake runners can signal exit codes in tests.
+func ExitCode(err error) (int, bool) {
+	if ec, ok := err.(interface{ ExitCode() int }); ok {
+		return ec.ExitCode(), true
+	}
+	return 0, false
+}
+
+// excerpt caps text at one line, 256 bytes.
+func excerpt(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		s = s[:i]
+	}
+	if len(s) > 256 {
+		s = s[:256]
+	}
+	return s
 }
